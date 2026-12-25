@@ -1,0 +1,12 @@
+# Windows and macOS. On Linux the .deb uses the system's own packages.
+pillow
+numpy
+PySide6-Essentials
+pyobjc-framework-Vision; sys_platform == "darwin"
+winrt-runtime; sys_platform == "win32"
+winrt-Windows.Foundation; sys_platform == "win32"
+winrt-Windows.Foundation.Collections; sys_platform == "win32"
+winrt-Windows.Globalization; sys_platform == "win32"
+winrt-Windows.Graphics.Imaging; sys_platform == "win32"
+winrt-Windows.Media.Ocr; sys_platform == "win32"
+winrt-Windows.Storage.Streams; sys_platform == "win32"

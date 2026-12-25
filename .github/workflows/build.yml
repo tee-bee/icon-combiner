@@ -1,0 +1,123 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04        # the base of Linux Mint 27
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update && apt-get install -y python3-pytest xvfb xauth imagemagick fonts-noto-core
+      - run: sh packaging/build-deb.sh
+      - name: Install the package
+        run: apt-get install -y ./dist/*.deb
+      - run: python3 -m pytest
+      - name: Try the installed app
+        run: |
+          python3 tests/make_samples.py samples
+          icon-combiner samples -o out
+          test -f "out/Test Game One.png"
+          ICON_COMBINER_OPEN=samples xvfb-run -s "-screen 0 1200x800x24" sh -c \
+            'icon-combiner & P=$!; sleep 15; kill -0 $P && import -window root dist/window-linux.png; kill $P'
+      - uses: actions/upload-artifact@v7
+        with: {name: linux, path: dist/*}
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, name: windows}
+          - {os: macos-latest, name: macos-arm64}
+          - {os: macos-15-intel, name: macos-x86_64}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: {shell: bash}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements-desktop.txt pyinstaller pytest
+      - run: python -m pytest
+      - run: python packaging/make_icons.py build/icons
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        run: >
+          pyinstaller --noconfirm --windowed --name "Icon Combiner" --paths src
+          --icon build/icons/icon.ico --add-data "build/icons/icon.png:."
+          --collect-all winrt src/app.py
+      - name: Package (Mac)
+        if: runner.os == 'macOS'
+        run: >
+          pyinstaller --noconfirm --windowed --name "Icon Combiner" --paths src
+          --icon build/icons/icon.icns --add-data "build/icons/icon.png:."
+          --osx-bundle-identifier io.github.tee-bee.icon-combiner src/app.py
+      - name: Try the packaged app
+        env:
+          ICON_COMBINER_OPEN: samples
+        run: |
+          python tests/make_samples.py samples
+          APP="dist/Icon Combiner/Icon Combiner.exe"
+          [ "$RUNNER_OS" = macOS ] && APP="dist/Icon Combiner.app/Contents/MacOS/Icon Combiner"
+          "$APP" samples -o out
+          ls out
+          test -f "out/Test Game One.png"
+          mkdir -p shots
+          ICON_COMBINER_GRAB="shots/window-${{ matrix.name }}.png" "$APP"
+          test -f "shots/window-${{ matrix.name }}.png"
+      - name: Installer (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          choco install innosetup -y --no-progress
+          ISCC=$(ls -d "/c/Program Files"*/Inno\ Setup*/ISCC.exe | tail -1)
+          MSYS2_ARG_CONV_EXCL="*" "$ISCC" "/DVersion=$(cat VERSION)" packaging/windows.iss
+          SETUP=$(ls dist/*setup.exe)
+          MSYS2_ARG_CONV_EXCL="*" "$SETUP" /VERYSILENT /SUPPRESSMSGBOXES "/DIR=C:\ictest"
+          test -f "/c/ictest/Icon Combiner.exe"
+      - name: Disk image (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir dmg
+          cp -R "dist/Icon Combiner.app" dmg/
+          ln -s /Applications dmg/Applications
+          codesign --verify --deep "dmg/Icon Combiner.app"
+          for try in 1 2 3; do
+            hdiutil create -volname "Icon Combiner" -srcfolder dmg -ov -format UDZO \
+              "dist/IconCombiner-$(cat VERSION)-${{ matrix.name }}.dmg" && break
+            sleep 5
+          done
+          test -f dist/*.dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/*setup.exe
+            dist/*.dmg
+            shots/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {path: files, merge-multiple: true}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Icon Combiner ${GITHUB_REF_NAME#v}" \
+            --notes "Installers for Linux Mint, Windows and Mac. See the [README](https://github.com/$GITHUB_REPOSITORY#install) for how to install and use them." \
+            $(find files -name '*.deb' -o -name '*setup.exe' -o -name '*.dmg')
