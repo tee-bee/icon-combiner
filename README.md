@@ -69,7 +69,7 @@ pip install pytest
 python -m pytest
 ```
 
-`packaging/build-deb.sh` builds the Linux package. The Windows and Mac installers are built by [GitHub Actions](.github/workflows/build.yml). Pushing a tag such as `v1.1.0` publishes a release with all four files.
+`packaging/build-deb.sh` builds the Linux package. The Windows and Mac installers are built by [GitHub Actions](.github/workflows/build.yml). Pushing a tag such as `v1.1.0`, or publishing a release with a new tag on GitHub, builds all four files and attaches them to the release.
 
 | File | What it does |
 |---|---|

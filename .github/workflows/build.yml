@@ -118,6 +118,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Icon Combiner ${GITHUB_REF_NAME#v}" \
-            --notes "Installers for Linux Mint, Windows and Mac. See the [README](https://github.com/$GITHUB_REPOSITORY#install) for how to install and use them." \
+          # The release may already exist, if it was started on the website.
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Icon Combiner ${GITHUB_REF_NAME#v}" \
+              --notes "Installers for Linux Mint, Windows and Mac. See the [README](https://github.com/$GITHUB_REPOSITORY#install) for how to install and use them."
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
             $(find files -name '*.deb' -o -name '*setup.exe' -o -name '*.dmg')
