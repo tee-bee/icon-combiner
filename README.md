@@ -84,3 +84,7 @@ This project was made with AI. **Claude, an AI model by Anthropic, wrote the cod
 ## Not affiliated with Nintendo
 
 This is an unofficial fan tool. It contains no Nintendo artwork; you supply your own screenshots. Nintendo and its game names are trademarks of Nintendo, and the icons in your screenshots belong to their owners.
+
+## License
+
+[MIT](LICENSE). You may use, change and share the code, as long as you keep the copyright notice. The license covers this project's code only, not the artwork in anyone's screenshots.
