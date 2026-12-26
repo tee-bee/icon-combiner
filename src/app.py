@@ -24,6 +24,8 @@ def cli(argv):
     ap.add_argument("-o", "--output", default="Combined Icons", help="output folder (default: 'Combined Icons')")
     ap.add_argument("-r", "--rename", action="append", default=[], metavar="OLD=NEW",
                     help="name a set, e.g. 'Set 3=Happy Holidays'; reusing a name joins the sets")
+    ap.add_argument("--only", action="append", default=[], metavar="NAME",
+                    help="save just this set (by its final name); repeat for more")
     a = ap.parse_args(argv)
     sets = engine.load_sets(a.inputs)
     if not sets:
@@ -33,6 +35,11 @@ def cli(argv):
         if not eq or old not in sets:
             ap.error(f"no set called '{old}'. Sets: {', '.join(sets)}")
         sets = rename(sets, old, engine.slug(new))
+    missing = [n for n in a.only if n not in sets]
+    if missing:
+        ap.error(f"no set called '{missing[0]}'. Sets: {', '.join(sets)}")
+    if a.only:
+        sets = {k: v for k, v in sets.items() if k in a.only}
     engine.export(sets, a.output)
     for name, s in sets.items():
         print(f"{name}: {s.count} image{'s' * (s.count != 1)} combined")

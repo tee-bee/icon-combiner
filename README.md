@@ -32,7 +32,7 @@ To uninstall, use Software Manager or `sudo apt remove icon-combiner` on Mint, *
 3. **Drop them all into the window**, or use **Add images** or **Add folder**. Order doesn't matter, and several games can go in together.
 4. **Check the list.** Each entry is one finished image. The number is how many screenshots went into it.
 5. **Rename** anything called "Set 3" or similar. That happens when no screenshot shows the title bar. The name you type is added as a title.
-6. **Save all** and pick a folder. The images go into a new folder there called `Combined Icons`.
+6. **Save.** For just one game, click it in the list and choose **Save selected**. For everything, choose **Save all** and pick a folder; the images go into a new folder there called `Combined Icons`.
 
 ### Good to know
 
@@ -46,6 +46,7 @@ To uninstall, use Software Manager or `sudo apt remove icon-combiner` on Mint, *
 ```sh
 icon-combiner ~/Pictures/switch -o ~/Pictures/combined
 icon-combiner ~/Pictures/switch -o out --rename "Set 3=Happy Holidays"
+icon-combiner ~/Pictures/switch -o out --only "Mario Party 2"
 ```
 
 ## Run or build from source

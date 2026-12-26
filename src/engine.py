@@ -340,6 +340,16 @@ def load_sets(inputs, log=print):
     return sets
 
 
+def save_one(s, name, path):
+    """Save a single set to an exact file. Returns the path written."""
+    if not path.lower().endswith(".png"):
+        path += ".png"
+        if os.path.exists(path):              # the save dialog only checked the name as typed
+            raise FileExistsError(f"{os.path.basename(path)} already exists")
+    s.render(name).save(path)
+    return path
+
+
 def export(sets, outdir, log=print):
     os.makedirs(outdir, exist_ok=True)
     for name, s in sets.items():

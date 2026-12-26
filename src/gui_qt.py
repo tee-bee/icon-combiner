@@ -40,6 +40,8 @@ class Window(QMainWindow):
         for b in (self.b_files, self.b_folder, self.b_clear):
             top.addWidget(b)
         top.addStretch()
+        self.b_one = self.button("Save selected", self.save_selected)
+        top.addWidget(self.b_one)
         top.addWidget(self.b_save)
 
         self.list = QListWidget()
@@ -113,7 +115,7 @@ class Window(QMainWindow):
         self.stack.setCurrentIndex(int(has))
         for b in (self.b_files, self.b_folder):
             b.setEnabled(not self.busy)
-        for b in (self.b_clear, self.b_save, self.b_rename):
+        for b in (self.b_clear, self.b_save, self.b_one, self.b_rename):
             b.setEnabled(has and not self.busy)
         self.progress.setVisible(self.busy)
 
@@ -188,6 +190,16 @@ class Window(QMainWindow):
         self.sets, self.inputs = {}, []
         self.status.setText("")
         self.refresh()
+
+    def save_selected(self):
+        name = self.current()
+        if name not in self.sets:
+            return
+        s = self.sets[name]
+        path, _ = QFileDialog.getSaveFileName(self, "Save selected image",
+                                              os.path.join(self.pictures(), name + ".png"), "PNG image (*.png)")
+        if path:
+            self.run(lambda say: engine.save_one(s, name, path), lambda p: self.status.setText(f"Saved {p}"))
 
     def save_all(self):
         d = QFileDialog.getExistingDirectory(self, "Choose where to save", self.pictures())

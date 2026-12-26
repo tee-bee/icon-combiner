@@ -1,6 +1,7 @@
 import os, sys
 
 import numpy as np
+import pytest
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,3 +43,14 @@ def test_loose_images_and_broken_file(tmp_path):
     (d / "broken.png").write_text("not an image")
     app.cli([str(d), "-o", str(tmp_path / "out")])
     assert os.listdir(tmp_path / "out") == ["My Icons.png"]
+
+
+def test_save_only_one_set(tmp_path):
+    make_samples.make(tmp_path / "in")
+    app.cli([str(tmp_path / "in"), "-o", str(tmp_path / "out"), "--only", "Second Sample"])
+    assert os.listdir(tmp_path / "out") == ["Second Sample.png"]
+    sets = engine.load_sets([str(tmp_path / "in")], quiet)
+    path = engine.save_one(sets["Set 3"], "Set 3", str(tmp_path / "mine"))
+    assert path.endswith("mine.png") and Image.open(path).height == sets["Set 3"].render("Set 3").height
+    with pytest.raises(FileExistsError):
+        engine.save_one(sets["Set 3"], "Set 3", str(tmp_path / "mine"))

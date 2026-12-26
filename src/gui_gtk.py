@@ -31,6 +31,8 @@ def main():
             self.b_save = self.button("Save all", self.save_all)
             self.b_save.get_style_context().add_class("suggested-action")
             bar.pack_end(self.b_save)
+            self.b_one = self.button("Save selected", self.save_selected)
+            bar.pack_end(self.b_one)
 
             main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self.add(main)
@@ -110,7 +112,7 @@ def main():
             self.stack.set_visible_child_name("sets" if has else "empty")
             for b in (self.b_files, self.b_folder):
                 b.set_sensitive(not self.busy)
-            for b in (self.b_clear, self.b_save, self.b_rename):
+            for b in (self.b_clear, self.b_save, self.b_one, self.b_rename):
                 b.set_sensitive(has and not self.busy)
             (self.spin.start if self.busy else self.spin.stop)()
 
@@ -191,6 +193,19 @@ def main():
             self.sets, self.inputs = {}, []
             self.status.set_text("")
             self.refresh()
+
+        def save_selected(self):
+            row = self.list.get_selected_row()
+            if not row:
+                return
+            name, s = row.name, self.sets[row.name]
+            d = self.dialog("Save selected image", Gtk.FileChooserAction.SAVE, "Save")
+            d.set_do_overwrite_confirmation(True)
+            d.set_current_name(name + ".png")
+            if d.run() == Gtk.ResponseType.ACCEPT:
+                path = d.get_filename()
+                self.run(lambda say: engine.save_one(s, name, path),
+                         lambda p: self.status.set_text(f"Saved {p}"))
 
         def save_all(self):
             d = self.dialog("Choose where to save", Gtk.FileChooserAction.SELECT_FOLDER, "Save here")
