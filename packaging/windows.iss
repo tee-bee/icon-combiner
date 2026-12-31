@@ -29,3 +29,11 @@ Name: "{autodesktop}\Icon Combiner"; Filename: "{app}\Icon Combiner.exe"; Tasks:
 
 [Run]
 Filename: "{app}\Icon Combiner.exe"; Description: "Open Icon Combiner"; Flags: nowait postinstall skipifsilent
+; The app's own updater runs this installer silently and needs the app opened again afterwards.
+Filename: "{app}\Icon Combiner.exe"; Flags: nowait; Check: IsUpdate
+
+[Code]
+function IsUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:update|no}') = 'yes');
+end;

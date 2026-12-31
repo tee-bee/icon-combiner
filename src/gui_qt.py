@@ -3,11 +3,11 @@ import os, sys, threading
 
 from PySide6.QtCore import Qt, QObject, QStandardPaths, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QIcon, QImage, QPixmap
-from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QMainWindow, QProgressBar, QPushButton, QScrollArea,
-                               QSplitter, QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton,
+                               QScrollArea, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
-import engine
+import engine, updater
 from app import rename
 
 EMPTY = ("Drop screenshots or icon images here, or use Add images.\n\n"
@@ -18,6 +18,7 @@ EMPTY = ("Drop screenshots or icon images here, or use Add images.\n\n"
 class Signals(QObject):
     say = Signal(str)
     done = Signal(object, object)
+    post = Signal(object)
 
 
 class Window(QMainWindow):
@@ -27,9 +28,13 @@ class Window(QMainWindow):
         self.resize(1100, 720)
         self.setAcceptDrops(True)
         self.sets, self.inputs, self.busy, self.after = {}, [], False, None
+        self.unsaved = self.held = False
+        self.view_shown = None
         self.sig = Signals()
         self.sig.say.connect(lambda t: self.status.setText(t))
         self.sig.done.connect(self.finish)
+        self.sig.post.connect(lambda fn: fn())
+        self.updater = updater.Updater(self)
 
         self.b_files = self.button("Add images", self.add_files)
         self.b_folder = self.button("Add folder", self.add_folder)
@@ -76,10 +81,15 @@ class Window(QMainWindow):
         foot = QHBoxLayout()
         foot.addWidget(self.status, 1)
         foot.addWidget(self.progress)
+        foot.addWidget(self.update_menu())
+        self.note = QFrame(frameShape=QFrame.StyledPanel)
+        self.note.setVisible(False)
+        QHBoxLayout(self.note)
         body = QWidget()
         lay = QVBoxLayout(body)
         lay.addLayout(top)
         lay.addWidget(self.stack, 1)
+        lay.addWidget(self.note)
         lay.addLayout(foot)
         self.setCentralWidget(body)
         self.refresh()
@@ -88,6 +98,69 @@ class Window(QMainWindow):
         b = QPushButton(text)
         b.clicked.connect(lambda *_: fn())
         return b
+
+    # ---- updates
+    def update_menu(self):
+        menu = QMenu(self)
+        menu.addAction("Check for updates", self.updater.check)
+        auto = menu.addAction("Check when the app opens")
+        auto.setCheckable(True)
+        auto.setChecked(updater.auto_check())
+        auto.toggled.connect(self.updater.set_auto)
+        b = QToolButton(text=f"Version {updater.VERSION}", autoRaise=True, toolTip="Updates",
+                        popupMode=QToolButton.InstantPopup)
+        b.setMenu(menu)
+        return b
+
+    def post(self, fn):
+        self.sig.post.emit(fn)
+
+    def show_update(self, view):
+        was, self.view_shown = self.view_shown, view
+        if view and was and view[:2] == was[:2] and view.progress and view.progress > 0:
+            return self.note_bar.setValue(int(view.progress * 100))      # leaves Cancel in place to be clicked
+        lay = self.note.layout()
+        while lay.count():
+            w = lay.takeAt(0).widget()
+            w.hide()
+            w.deleteLater()
+        self.note.setVisible(bool(view))
+        if not view:
+            return
+        lay.addWidget(QLabel(view.text, wordWrap=True), 1)
+        if view.progress is not None:
+            p = QProgressBar(maximum=100 if view.progress >= 0 else 0, textVisible=False)
+            p.setValue(int(view.progress * 100))
+            p.setFixedWidth(160)
+            lay.addWidget(p)
+            self.note_bar = p
+        for label, fn in view.buttons:
+            lay.addWidget(self.button(label, fn))
+        if view.progress is None:
+            x = self.button("Close", self.updater.close)
+            x.setFlat(True)
+            lay.addWidget(x)
+
+    def ask(self, text, yes):
+        box = QMessageBox(QMessageBox.Warning, "Icon Combiner", text, parent=self)
+        ok = box.addButton(yes, QMessageBox.AcceptRole)
+        box.setDefaultButton(box.addButton("Not now", QMessageBox.RejectRole))
+        box.exec()
+        return box.clickedButton() is ok
+
+    def open_uri(self, uri):
+        QDesktopServices.openUrl(QUrl(uri))
+
+    def hold(self, on):
+        self.held = self.busy = on
+        self.refresh()
+
+    def leave(self):
+        self.held = False
+        QApplication.quit()
+
+    def closeEvent(self, e):
+        e.setAccepted(not self.held)      # an update is being put in place, which takes a few seconds
 
     # ---- background work
     def run(self, work, after):
@@ -129,7 +202,7 @@ class Window(QMainWindow):
             if not sets:
                 self.status.setText("No usable images found there.")
                 return
-            self.inputs, self.sets = inputs, sets
+            self.inputs, self.sets, self.unsaved = inputs, sets, True
             self.fill()
             self.status.setText(f"{sum(s.count for s in sets.values())} images combined into {len(sets)}")
         self.run(lambda say: engine.load_sets(inputs, say), done)
@@ -163,7 +236,7 @@ class Window(QMainWindow):
         old, new = self.current(), engine.clean(self.entry.text())
         if old and not self.busy and new != old:
             joined = new in self.sets
-            self.sets = rename(self.sets, old, new)
+            self.sets, self.unsaved = rename(self.sets, old, new), True
             self.fill(new)
             self.status.setText(f"Joined into {new}" if joined else f"Renamed to {new}")
 
@@ -187,7 +260,7 @@ class Window(QMainWindow):
         self.load([d] if d else [])
 
     def clear(self):
-        self.sets, self.inputs = {}, []
+        self.sets, self.inputs, self.unsaved = {}, [], False
         self.status.setText("")
         self.refresh()
 
@@ -198,8 +271,13 @@ class Window(QMainWindow):
         s = self.sets[name]
         path, _ = QFileDialog.getSaveFileName(self, "Save selected image",
                                               os.path.join(self.pictures(), engine.slug(name) + ".png"), "PNG image (*.png)")
-        if path:
-            self.run(lambda say: engine.save_one(s, name, path), lambda p: self.status.setText(f"Saved {p}"))
+        if not path:
+            return
+
+        def done(p):
+            self.unsaved = self.unsaved and len(self.sets) > 1
+            self.status.setText(f"Saved {p}")
+        self.run(lambda say: engine.save_one(s, name, path), done)
 
     def save_all(self):
         d = QFileDialog.getExistingDirectory(self, "Choose where to save", self.pictures())
@@ -208,6 +286,7 @@ class Window(QMainWindow):
         out, sets = os.path.join(d, "Combined Icons"), self.sets
 
         def done(_):
+            self.unsaved = False
             self.status.setText(f"Saved {len(sets)} images to {out}")
             QDesktopServices.openUrl(QUrl.fromLocalFile(out))
         self.run(lambda say: engine.export(sets, out, say), done)
@@ -221,6 +300,7 @@ def main():
         app.setWindowIcon(QIcon(icon))
     w = Window()
     w.show()
+    w.updater.start()
     if os.environ.get("ICON_COMBINER_OPEN"):
         w.load(os.environ["ICON_COMBINER_OPEN"].split(os.pathsep))
     shot = os.environ.get("ICON_COMBINER_GRAB")      # used by the build to check the packaged app

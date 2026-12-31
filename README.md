@@ -25,6 +25,18 @@ Download the file for your computer from the [latest release](https://github.com
 
 To uninstall, use Software Manager or `sudo apt remove icon-combiner` on Mint, **Settings → Apps** on Windows, or drag the app to the Trash on a Mac.
 
+### Updating
+
+Icon Combiner tells you at the bottom of the window when a new version is out. Choose **Download**, then install it when you're ready. You can also choose **Version → Check for updates** in the bottom corner. Version 1.2.0 and older don't have this, so update those once by hand with the files above.
+
+- **Linux:** choose **Install** and type your password when the system asks. Then choose **Restart now**.
+- **Windows:** choose **Update and restart**. The app closes, updates and opens again, with no administrator password.
+- **Mac:** choose **Update and restart**. The app replaces itself and opens again. If macOS doesn't allow that, for example because the app isn't in a folder you can change, the new disk image opens and you drag the app over yourself. macOS may ask again for permission to read folders like Downloads, because the app isn't signed with an Apple developer certificate.
+
+Save your images first, because the list is cleared when the app restarts. It asks before closing if any aren't saved.
+
+**What it checks.** Updates come only from this project's GitHub releases, over a secure connection. A file is installed only if its size and SHA-256 match what GitHub lists for the release. The app downloads the file itself instead of through a browser, so Windows and macOS don't normally repeat their first-launch warning for an update. The files aren't code-signed, so this can't protect you if the GitHub project itself were taken over.
+
 ## Use
 
 1. **Take screenshots** as you scroll. Leave part of a row of icons repeated between one screenshot and the next, because that overlap is how they are matched.
@@ -39,7 +51,7 @@ To uninstall, use Software Manager or `sudo apt remove icon-combiner` on Mint, *
 - **One game split into two entries?** Its screenshots didn't overlap. Rename one to exactly match the other and they are joined, one below the other.
 - **Any other icon images** (PNG, JPG, WebP, BMP, GIF) are laid out in a labelled grid, one image per folder.
 - **Screenshots of other apps or pages** aren't stitched. They go in the grid whole.
-- Everything runs on your computer. Nothing is uploaded.
+- Everything runs on your computer. Nothing is uploaded. The only thing the app goes online for is updates: when it opens, it asks GitHub for the newest version number, and it downloads an update only when you choose to. GitHub sees your IP address, as with any website. To stop the check, turn off **Version → Check when the app opens**.
 
 ### Command line (Linux)
 
@@ -70,12 +82,13 @@ pip install pytest
 python -m pytest
 ```
 
-`packaging/build-deb.sh` builds the Linux package. The Windows and Mac installers are built by [GitHub Actions](.github/workflows/build.yml). Pushing a tag such as `v1.1.0`, or publishing a release with a new tag on GitHub, builds all four files and attaches them to the release.
+`packaging/build-deb.sh` builds the Linux package. The Windows and Mac installers are built by [GitHub Actions](.github/workflows/build.yml). To release a version, change `VERSION` first, then push a matching tag such as `v1.1.0`, or publish a release with that new tag on GitHub. That builds all four files and attaches them to the release, and the app offers it to everyone. Keep the file names as they are, because the updater looks for them.
 
 | File | What it does |
 |---|---|
 | `src/engine.py` | Reads screenshots, matches the overlaps and stitches |
 | `src/app.py` | Starts the app and handles the command line |
+| `src/updater.py` | Finds, checks and installs new versions |
 | `src/gui_gtk.py`, `src/gui_qt.py` | The window on Linux, and on Windows and macOS |
 
 ## AI disclosure
