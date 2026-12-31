@@ -54,3 +54,34 @@ def test_save_only_one_set(tmp_path):
     assert path.endswith("mine.png") and Image.open(path).height == sets["Set 3"].render("Set 3").height
     with pytest.raises(FileExistsError):
         engine.save_one(sets["Set 3"], "Set 3", str(tmp_path / "mine"))
+
+
+def test_titles_keep_punctuation(tmp_path, monkeypatch):
+    make_samples.make(tmp_path / "in")
+    name = "Fire Emblem: Fortune's Weave"
+    drawn = []
+    real = engine.with_title
+    monkeypatch.setattr(engine, "with_title", lambda im, n: drawn.append(n) or real(im, n))
+    app.cli([str(tmp_path / "in"), "-o", str(tmp_path / "out"), "--rename", f"Set 3={name}", "--only", name])
+    assert drawn == [name]
+    assert os.listdir(tmp_path / "out") == ["Fire Emblem - Fortune's Weave.png"]
+
+
+def test_file_names_are_safe_and_never_collide(tmp_path):
+    assert engine.slug('Who? <AC/DC> "Live": 1*') == "Who AC-DC Live - 1"
+    assert engine.slug("???") == "Untitled" and engine.clean("  ") == "Untitled"
+    s = engine.Set(Image.new("RGB", (700, 200)), False, 1)
+    engine.export({"A: B": s, "A - B": s, "a - b": s}, str(tmp_path / "out"), quiet)
+    assert sorted(os.listdir(tmp_path / "out")) == ["A - B (2).png", "A - B.png", "a - b (3).png"]
+
+
+@pytest.mark.parametrize("seen, title", [
+    ("Fire Emblem: Fortune's Weave", "Fire Emblem: Fortune's Weave"),
+    ("Kirby\u2019s Dream Land\u2122", "Kirby\u2019s Dream Land"),
+    ("SplatoonTM 3", "Splatoon 3"),
+    ("Mario Kart' World\"", "Mario Kart World"),
+])
+def test_titles_read_from_screenshots(monkeypatch, seen, title):
+    for reader in ("ocr_tesseract", "ocr_windows", "ocr_mac"):
+        monkeypatch.setattr(engine, reader, lambda im: seen)
+    assert engine.ocr(Image.new("RGB", (100, 40))) == title

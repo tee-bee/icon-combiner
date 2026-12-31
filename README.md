@@ -31,7 +31,7 @@ To uninstall, use Software Manager or `sudo apt remove icon-combiner` on Mint, *
 2. **Copy them to your computer.**
 3. **Drop them all into the window**, or use **Add images** or **Add folder**. Order doesn't matter, and several games can go in together.
 4. **Check the list.** Each entry is one finished image. The number is how many screenshots went into it.
-5. **Rename** anything called "Set 3" or similar. That happens when no screenshot shows the title bar. The name you type is added as a title.
+5. **Rename** anything called "Set 3" or similar. That happens when no screenshot shows the title bar. The name you type is added as a title, punctuation included. Characters that file names can't hold, like `:` and `?`, are left out or swapped for a dash in the saved file's name only.
 6. **Save.** For just one game, click it in the list and choose **Save selected**. For everything, choose **Save all** and pick a folder; the images go into a new folder there called `Combined Icons`.
 
 ### Good to know

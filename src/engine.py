@@ -40,8 +40,16 @@ class Set:
         return self.image if self.titled else with_title(self.image, name)
 
 
+def clean(s):
+    """A set's name, punctuation and all. This is what the title bar shows."""
+    return " ".join(s.split()) or "Untitled"
+
+
 def slug(s):
-    return re.sub(r"[^\w .-]+", "", s).strip(" .") or "Untitled"
+    """The same name made safe as a file name on Linux, Windows and macOS."""
+    s = re.sub(r"\s*:", " -", s)
+    s = re.sub(r"[/\\|]", "-", s)
+    return clean(re.sub(r'[<>"?*\x00-\x1f]', "", s)).strip(" .") or "Untitled"
 
 
 def dev(a, bg):
@@ -167,7 +175,7 @@ def ocr(im):
     except Exception as e:                    # a missing title must never stop the job
         print(f"Couldn't read a title: {e}", file=sys.stderr)
         return ""
-    text = re.sub(r"(™|®|\(TM\)|(?<=[a-z])(?:TM|\"|“|”|'))", "", text)
+    text = re.sub(r"(™|®|\(TM\)|(?<=[a-z])(?:TM|\"|“|”|'|’)(?!\w))", "", text)
     return " ".join(text.split())
 
 
@@ -333,10 +341,10 @@ def load_sets(inputs, log=print):
         log("Matching up screenshots")
         for i, page in enumerate(group_pages(shots)):
             text, y = find_title(page)
-            name = slug(text.replace(":", " -")) if text else f"Set {i + 1}"
+            name = clean(text) if text else f"Set {i + 1}"
             add(name, Set(stitch(page, y), y is not None, len(page)))
     for d, ims in loose.items():
-        add(slug(os.path.basename(d)), Set(grid(ims), False, len(ims)))
+        add(clean(os.path.basename(d)), Set(grid(ims), False, len(ims)))
     return sets
 
 
@@ -352,6 +360,12 @@ def save_one(s, name, path):
 
 def export(sets, outdir, log=print):
     os.makedirs(outdir, exist_ok=True)
+    used = set()
     for name, s in sets.items():
         log(f"Saving {name}")
-        s.render(name).save(os.path.join(outdir, slug(name) + ".png"))
+        base = file = slug(name)
+        n = 2
+        while file.casefold() in used:        # "A: B" and "A - B" are different sets but the same file name
+            file, n = f"{base} ({n})", n + 1
+        used.add(file.casefold())
+        s.render(name).save(os.path.join(outdir, file + ".png"))
