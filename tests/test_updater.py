@@ -1,4 +1,4 @@
-import hashlib, http.server, io, json, os, queue, shutil, socket, stat, subprocess, sys, tempfile, threading, time
+import hashlib, http.server, io, json, os, queue, socket, socketserver, stat, subprocess, sys, tempfile, threading, time
 import urllib.error, urllib.request
 
 import pytest
@@ -30,8 +30,10 @@ class GitHub:
             def log_message(self, *_):
                 pass
         self.slow = False
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        # Not HTTPServer, which looks up its own name when it starts. That takes seconds on a Mac.
+        self.server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
 
     def release(self, tag="v2.0.0", name="icon-combiner_2.0.0_all.deb", body=FILE, **asset):
