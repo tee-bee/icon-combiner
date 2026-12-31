@@ -17,6 +17,9 @@ jobs:
       DEBIAN_FRONTEND: noninteractive
     steps:
       - uses: actions/checkout@v7
+      - name: Check that the tag matches VERSION      # the updater compares the two
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
       - run: apt-get update && apt-get install -y python3-pytest xvfb xauth imagemagick fonts-noto-core
       - run: sh packaging/build-deb.sh
       - name: Install the package
@@ -29,6 +32,19 @@ jobs:
           test -f "out/Test Game One.png"
           ICON_COMBINER_OPEN=samples xvfb-run -s "-screen 0 1200x800x24" sh -c \
             'icon-combiner & P=$!; sleep 15; kill -0 $P && import -window root dist/window-linux.png; kill $P'
+      - name: Update an older copy from inside the app
+        run: |
+          cp VERSION /tmp/VERSION
+          echo 0.0.1 > VERSION
+          sh packaging/build-deb.sh
+          mv dist/icon-combiner_0.0.1_all.deb /tmp
+          cp /tmp/VERSION VERSION
+          apt-get install -y --allow-downgrades /tmp/icon-combiner_0.0.1_all.deb
+          mkdir /tmp/stub      # no one can type a password here, and this already runs as root
+          printf '#!/bin/sh\nexec "$@"\n' > /tmp/stub/pkexec
+          chmod +x /tmp/stub/pkexec
+          PATH="/tmp/stub:$PATH" xvfb-run -s "-screen 0 1200x800x24" \
+            python3 tests/try_update.py dist/*.deb /usr/share/icon-combiner/VERSION dist python3 tests/old_version.py
       - uses: actions/upload-artifact@v7
         with: {name: linux, path: dist/*}
 
@@ -54,13 +70,13 @@ jobs:
         if: runner.os == 'Windows'
         run: >
           pyinstaller --noconfirm --windowed --name "Icon Combiner" --paths src
-          --icon build/icons/icon.ico --add-data "build/icons/icon.png:."
+          --icon build/icons/icon.ico --add-data "build/icons/icon.png:." --add-data "VERSION:."
           --collect-all winrt src/app.py
       - name: Package (Mac)
         if: runner.os == 'macOS'
         run: >
           pyinstaller --noconfirm --windowed --name "Icon Combiner" --paths src
-          --icon build/icons/icon.icns --add-data "build/icons/icon.png:."
+          --icon build/icons/icon.icns --add-data "build/icons/icon.png:." --add-data "VERSION:."
           --osx-bundle-identifier io.github.tee-bee.icon-combiner src/app.py
       - name: Try the packaged app
         env:
@@ -97,6 +113,27 @@ jobs:
             sleep 5
           done
           test -f dist/*.dmg
+      - name: Update an older copy from inside the app
+        run: |
+          mkdir old
+          echo 0.0.1 > old/VERSION
+          ICON=ico; [ "$RUNNER_OS" = macOS ] && ICON=icns
+          COLLECT=; [ "$RUNNER_OS" = Windows ] && COLLECT="--collect-all winrt"
+          pyinstaller --noconfirm --windowed --name "Icon Combiner" --paths src --distpath old/dist \
+            --workpath old/build --specpath old --icon "$PWD/build/icons/icon.$ICON" \
+            --add-data "$PWD/build/icons/icon.png:." --add-data "$PWD/old/VERSION:." $COLLECT \
+            --osx-bundle-identifier io.github.tee-bee.icon-combiner tests/old_version.py
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp -R "old/dist/Icon Combiner/." /c/ictest/      # over the copy that the installer step put there
+            python tests/try_update.py dist/*setup.exe "C:/ictest/_internal/VERSION" shots "C:/ictest/Icon Combiner.exe"
+          else
+            spctl --status || true
+            cp -R "old/dist/Icon Combiner.app" /Applications/
+            A="/Applications/Icon Combiner.app/Contents"
+            python tests/try_update.py dist/*.dmg "$A/Resources/VERSION" shots "$A/MacOS/Icon Combiner"
+            codesign --verify --deep --strict "/Applications/Icon Combiner.app"
+            ls -A /Applications | grep icon-combiner-update && exit 1 || true
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}

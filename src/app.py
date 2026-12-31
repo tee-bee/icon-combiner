@@ -5,7 +5,7 @@ With arguments it runs as a command; without, it opens the window.
 import argparse, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import engine
+import engine, updater
 
 
 def rename(sets, old, new):
@@ -20,6 +20,7 @@ def rename(sets, old, new):
 def cli(argv):
     ap = argparse.ArgumentParser(prog="icon-combiner", description="Combine overlapping icon screenshots into one "
                                  "image per set. Run with no arguments to open the window.")
+    ap.add_argument("--version", action="version", version=updater.VERSION)
     ap.add_argument("inputs", nargs="+", help="images or folders")
     ap.add_argument("-o", "--output", default="Combined Icons", help="output folder (default: 'Combined Icons')")
     ap.add_argument("-r", "--rename", action="append", default=[], metavar="OLD=NEW",

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Installs an update as root. The app starts this through pkexec, with the .deb on standard input and the
+# SHA-256 it should have as the only argument. What gets checked is the root-owned copy that gets installed.
+set -e
+trap '' HUP INT      # closing the app must not stop apt halfway
+D=$(mktemp -d)
+trap 'rm -rf "$D"' EXIT
+chmod 755 "$D"
+cat > "$D/icon-combiner.deb"
+if ! echo "$1  $D/icon-combiner.deb" | sha256sum --check --status ||
+   [ "$(dpkg-deb --field "$D/icon-combiner.deb" Package)" != icon-combiner ]; then
+    echo "E: The file isn't the Icon Combiner update that was checked." >&2
+    exit 3
+fi
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-remove -o DPkg::Lock::Timeout=120 "$D/icon-combiner.deb"

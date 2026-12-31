@@ -1,7 +1,7 @@
 """Window for Linux (GTK 3, so it matches the Mint desktop)."""
 import os, threading
 
-import engine
+import engine, updater
 from app import rename
 
 
@@ -21,6 +21,7 @@ def main():
             super().__init__(application=app, title="Icon Combiner", default_width=1100, default_height=720)
             self.set_icon_name("icon-combiner")
             self.sets, self.inputs, self.names, self.busy = {}, [], {}, False
+            self.unsaved, self.view_shown = False, None
             bar = Gtk.HeaderBar(show_close_button=True, title="Icon Combiner")
             self.set_titlebar(bar)
             self.b_files = self.button("Add images", self.add_files)
@@ -74,10 +75,15 @@ def main():
             self.status = Gtk.Label(label="", xalign=0, ellipsize=Pango.EllipsizeMode.END)
             foot.pack_start(self.spin, False, False, 0)
             foot.pack_start(self.status, True, True, 0)
+            foot.pack_end(self.update_menu(), False, False, 0)
             main.pack_end(foot, False, False, 0)
+            self.note = Gtk.InfoBar(no_show_all=True)
+            self.note.connect("response", lambda *_: self.updater.close())
+            main.pack_end(self.note, False, False, 0)
             self.drag_dest_set(Gtk.DestDefaults.ALL, [], Gdk.DragAction.COPY)
             self.drag_dest_add_uri_targets()
             self.connect("drag-data-received", self.dropped)
+            self.updater = updater.Updater(self)
             self.show_all()
             self.refresh()
 
@@ -86,6 +92,63 @@ def main():
             b.connect("clicked", lambda *_: fn())
             return b
 
+        # ---- updates
+        def update_menu(self):
+            menu = Gtk.Menu()
+            now = Gtk.MenuItem(label="Check for updates")
+            now.connect("activate", lambda *_: self.updater.check())
+            auto = Gtk.CheckMenuItem(label="Check when the app opens", active=updater.auto_check())
+            auto.connect("toggled", lambda m: self.updater.set_auto(m.get_active()))
+            menu.add(now)
+            menu.add(auto)
+            menu.show_all()
+            b = Gtk.MenuButton(label=f"Version {updater.VERSION}", popup=menu, direction=Gtk.ArrowType.UP,
+                               relief=Gtk.ReliefStyle.NONE, tooltip_text="Updates")
+            return b
+
+        def post(self, fn):
+            GLib.idle_add(lambda: fn() and False)
+
+        def show_update(self, view):
+            was, self.view_shown = self.view_shown, view
+            if view and was and view[:2] == was[:2] and view.progress and view.progress > 0:
+                return self.note_bar.set_fraction(view.progress)      # leaves Cancel in place to be clicked
+            box = self.note.get_content_area()
+            for c in box.get_children():
+                box.remove(c)
+            if not view:
+                return self.note.hide()
+            text = Gtk.Label(label=view.text, xalign=0, wrap=True)
+            box.pack_start(text, True, True, 0)
+            if view.progress is not None:
+                p = Gtk.Spinner(active=True) if view.progress < 0 else \
+                    Gtk.ProgressBar(fraction=view.progress, valign=Gtk.Align.CENTER)
+                box.pack_start(p, False, False, 0)
+                self.note_bar = p
+            for label, fn in view.buttons:
+                box.pack_start(self.button(label, fn), False, False, 0)
+            box.show_all()
+            self.note.set_show_close_button(view.progress is None)
+            self.note.show()
+
+        def ask(self, text, yes):
+            d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING, text=text)
+            d.add_buttons("Not now", Gtk.ResponseType.CANCEL, yes, Gtk.ResponseType.OK)
+            d.set_default_response(Gtk.ResponseType.CANCEL)
+            answer = d.run()
+            d.destroy()
+            return answer == Gtk.ResponseType.OK
+
+        def open_uri(self, uri):
+            try:
+                Gio.AppInfo.launch_default_for_uri(uri, None)
+            except GLib.Error as e:
+                self.status.set_text(f"Couldn't open that: {e.message}")
+
+        def leave(self):
+            self.destroy()
+
+        # ---- background work
         def run(self, work, done):
             self.busy = True
             self.refresh()
@@ -125,7 +188,7 @@ def main():
                 if not sets:
                     self.status.set_text("No usable images found there.")
                     return
-                self.inputs, self.sets = inputs, sets
+                self.inputs, self.sets, self.unsaved = inputs, sets, True
                 self.fill()
                 n = sum(s.count for s in sets.values())
                 self.status.set_text(f"{n} images combined into {len(sets)}")
@@ -160,7 +223,7 @@ def main():
             new = engine.clean(self.entry.get_text())
             if row and not self.busy and new != row.name:
                 joined = new in self.sets
-                self.sets = rename(self.sets, row.name, new)
+                self.sets, self.unsaved = rename(self.sets, row.name, new), True
                 self.fill(new)
                 self.status.set_text(f"Joined into {new}" if joined else f"Renamed to {new}")
 
@@ -190,7 +253,7 @@ def main():
                 self.load([d.get_filename()])
 
         def clear(self):
-            self.sets, self.inputs = {}, []
+            self.sets, self.inputs, self.unsaved = {}, [], False
             self.status.set_text("")
             self.refresh()
 
@@ -204,8 +267,11 @@ def main():
             d.set_current_name(engine.slug(name) + ".png")
             if d.run() == Gtk.ResponseType.ACCEPT:
                 path = d.get_filename()
-                self.run(lambda say: engine.save_one(s, name, path),
-                         lambda p: self.status.set_text(f"Saved {p}"))
+
+                def done(p):
+                    self.unsaved = self.unsaved and len(self.sets) > 1
+                    self.status.set_text(f"Saved {p}")
+                self.run(lambda say: engine.save_one(s, name, path), done)
 
         def save_all(self):
             d = self.dialog("Choose where to save", Gtk.FileChooserAction.SELECT_FOLDER, "Save here")
@@ -214,6 +280,7 @@ def main():
             out, sets = os.path.join(d.get_filename(), "Combined Icons"), self.sets
 
             def done(_):
+                self.unsaved = False
                 self.status.set_text(f"Saved {len(sets)} images to {out}")
                 try:
                     Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(out), None)
@@ -226,6 +293,7 @@ def main():
 
     def start(a):
         w = Window(a)
+        w.updater.start()
         if os.environ.get("ICON_COMBINER_OPEN"):
             w.load(os.environ["ICON_COMBINER_OPEN"].split(os.pathsep))
     app.connect("activate", start)
