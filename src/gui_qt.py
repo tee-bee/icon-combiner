@@ -160,7 +160,7 @@ class Window(QMainWindow):
         self.view.verticalScrollBar().setValue(0)
 
     def rename(self):
-        old, new = self.current(), engine.slug(self.entry.text())
+        old, new = self.current(), engine.clean(self.entry.text())
         if old and not self.busy and new != old:
             joined = new in self.sets
             self.sets = rename(self.sets, old, new)
@@ -197,7 +197,7 @@ class Window(QMainWindow):
             return
         s = self.sets[name]
         path, _ = QFileDialog.getSaveFileName(self, "Save selected image",
-                                              os.path.join(self.pictures(), name + ".png"), "PNG image (*.png)")
+                                              os.path.join(self.pictures(), engine.slug(name) + ".png"), "PNG image (*.png)")
         if path:
             self.run(lambda say: engine.save_one(s, name, path), lambda p: self.status.setText(f"Saved {p}"))
 

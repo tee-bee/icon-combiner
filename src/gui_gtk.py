@@ -157,7 +157,7 @@ def main():
 
         def rename(self):
             row = self.list.get_selected_row()
-            new = engine.slug(self.entry.get_text())
+            new = engine.clean(self.entry.get_text())
             if row and not self.busy and new != row.name:
                 joined = new in self.sets
                 self.sets = rename(self.sets, row.name, new)
@@ -201,7 +201,7 @@ def main():
             name, s = row.name, self.sets[row.name]
             d = self.dialog("Save selected image", Gtk.FileChooserAction.SAVE, "Save")
             d.set_do_overwrite_confirmation(True)
-            d.set_current_name(name + ".png")
+            d.set_current_name(engine.slug(name) + ".png")
             if d.run() == Gtk.ResponseType.ACCEPT:
                 path = d.get_filename()
                 self.run(lambda say: engine.save_one(s, name, path),

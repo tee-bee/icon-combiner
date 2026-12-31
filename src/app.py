@@ -34,7 +34,7 @@ def cli(argv):
         old, eq, new = r.partition("=")
         if not eq or old not in sets:
             ap.error(f"no set called '{old}'. Sets: {', '.join(sets)}")
-        sets = rename(sets, old, engine.slug(new))
+        sets = rename(sets, old, engine.clean(new))
     missing = [n for n in a.only if n not in sets]
     if missing:
         ap.error(f"no set called '{missing[0]}'. Sets: {', '.join(sets)}")
