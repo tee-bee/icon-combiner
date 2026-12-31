@@ -403,7 +403,7 @@ def test_mac_goes_back_to_the_old_copy_if_the_new_one_cannot_open(mac):
 def test_mac_keeps_the_old_copy_when_a_step_fails(mac, broken):
     app, tools, opened = mac
     (tools / broken).write_text("#!/bin/sh\nexit 1\n")
-    with pytest.raises(updater.Manual, match="Drag Icon Combiner to Applications"):
+    with pytest.raises(updater.Manual, match="drag it to Applications"):
         updater.install_mac("x.dmg", None)
     assert os.listdir(app.parent) == [app.name] and (app / "copy").read_text() == "old" and not opened.exists()
 

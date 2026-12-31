@@ -248,7 +248,8 @@ open -n "$2" || { mv "$2" "$3/failed.app" && mv "$3/old.app" "$2" && open -n "$2
 
 def install_mac(path, _rel):
     """Swap the new app in where this one is. macOS decides whether that's allowed."""
-    drag = " Drag Icon Combiner to Applications in the window that opens, choose Replace, then reopen it."
+    drag = (" Save your images and quit Icon Combiner. Then drag it to Applications in the window that opened, "
+            "and choose Replace.")
     app = mac_bundle()
     if "/AppTranslocation/" in app:
         raise Manual("macOS is running this copy from a temporary place, so it can't update itself." + drag)

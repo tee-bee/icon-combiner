@@ -31,7 +31,7 @@ Icon Combiner tells you at the bottom of the window when a new version is out. C
 
 - **Linux:** choose **Install** and type your password when the system asks. Then choose **Restart now**.
 - **Windows:** choose **Update and restart**. The app closes, updates and opens again, with no administrator password.
-- **Mac:** choose **Update and restart**. The app replaces itself and opens again. If macOS doesn't allow that, for example because the app isn't in a folder you can change, the new disk image opens and you drag the app over yourself. macOS may ask again for permission to read folders like Downloads, because the app isn't signed with an Apple developer certificate.
+- **Mac:** choose **Update and restart**. The app replaces itself and opens again. If macOS doesn't allow that, for example because the app isn't in a folder you can change, the new disk image opens so you can quit the app and drag the new one over yourself. macOS may ask again for permission to read folders like Downloads, because the app isn't signed with an Apple developer certificate.
 
 Save your images first, because the list is cleared when the app restarts. It asks before closing if any aren't saved.
 
